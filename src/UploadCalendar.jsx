@@ -1,6 +1,16 @@
-import React,{useState,useEffect}from'react';import{uploadCoverage}from'./uploadCoverage.js';import{sourceNames}from'./adSources.js';import{today}from'./model.js';import{Empty,usePaging}from'./ui.jsx';
+import React,{useState,useEffect,useMemo}from'react';import{uploadCoverage}from'./uploadCoverage.js';import{sourceNames}from'./adSources.js';import{today}from'./model.js';import{Empty,usePaging}from'./ui.jsx';import{supabase}from'./db.js';
 export default function UploadCalendar({data,shop}){
- const[month,setMonth]=useState(today().slice(0,7)),[status,setStatus]=useState('all'),[day,setDay]=useState('');useEffect(()=>{setDay('');setStatus('all');},[shop?.id,month]);const rows=uploadCoverage(data,shop,month),labels={complete:'Lengkap',partial:'Sebagian / perlu sinkronisasi',missing:'Belum diunggah',upcoming:'Belum jatuh tempo'};
+ const[month,setMonth]=useState(today().slice(0,7)),[status,setStatus]=useState('all'),[day,setDay]=useState(''),[calData,setCalData]=useState({order_days:[],ad_parts:[]});
+ useEffect(()=>{setDay('');setStatus('all');},[shop?.id,month]);
+ useEffect(()=>{if(!supabase||!shop)return;let alive=true;const from=month+'-01',to=month+'-31';
+  Promise.all([
+   supabase.from('mp_order_days').select('*').eq('shop_id',shop.id).gte('date',from).lte('date',to),
+   supabase.from('mp_ad_parts').select('*').eq('shop_id',shop.id).gte('date',from).lte('date',to),
+   shop.platform!=='shopee'?supabase.from('mp_orders').select('shop_id,date').eq('shop_id',shop.id).gte('date',from).lte('date',to):Promise.resolve({data:[]})
+  ]).then(([od,ap,ord])=>{if(alive)setCalData({order_days:od.data||[],ad_parts:ap.data||[],orders:ord.data||[]});});
+  return()=>{alive=false;};},[shop?.id,month]);
+ const mergedData=useMemo(()=>({...data,order_days:calData.order_days,ad_parts:calData.ad_parts,orders:calData.orders||[]}),[data,calData]);
+ const rows=uploadCoverage(mergedData,shop,month),labels={complete:'Lengkap',partial:'Sebagian / perlu sinkronisasi',missing:'Belum diunggah',upcoming:'Belum jatuh tempo'};
  const filtered=rows.filter(r=>!day||r.date===day).filter(r=>status==='all'?r.due||r.received.length:status==='todo'?r.due&&r.status!=='complete':r.status===status);const paging=usePaging(filtered,(shop?.id||'')+month+status+day);
  if(!shop)return <section className="panel upload-calendar"><Empty text="Pilih toko untuk melihat kalender upload" hint="Status dan tanggal yang belum diunggah akan mengikuti toko yang dipilih di atas."/></section>;
  const due=rows.filter(r=>r.due),missing=due.filter(r=>r.status==='missing').length,partial=due.filter(r=>r.status==='partial').length,complete=due.filter(r=>r.status==='complete').length;
