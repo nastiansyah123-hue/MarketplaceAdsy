@@ -6,7 +6,7 @@ export default function UploadCalendar({data,shop}){
  useEffect(()=>{if(!supabase||!shop||month===curMonth){setCalData(null);return;}let alive=true;
   const[y,m]=month.split('-').map(Number),lastDay=new Date(y,m,0).getDate();
   const from=month+'-01',to=month+'-'+String(lastDay).padStart(2,'0');
-  supabase.rpc('mp_load_data',{p_from:from,p_to:to}).then(({data:d})=>{if(alive&&d)setCalData({order_days:d.order_days||[],ad_parts:d.ad_parts||[],orders:d.orders||[]});});
+  supabase.rpc('mp_load_data',{p_from:from,p_to:to}).then(({data:d,error:e})=>{console.log('calendar fetch',from,to,e,d?'ok':'null');if(alive&&d)setCalData({order_days:d.order_days||[],ad_parts:d.ad_parts||[],orders:d.orders||[]});});
   return()=>{alive=false;};},[shop?.id,month]);
  const effectiveData=calData||data;
  const rows=uploadCoverage(effectiveData,shop,month),labels={complete:'Lengkap',partial:'Sebagian / perlu sinkronisasi',missing:'Belum diunggah',upcoming:'Belum jatuh tempo'};
