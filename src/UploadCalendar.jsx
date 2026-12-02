@@ -1,20 +1,19 @@
 import React,{useState,useEffect,useMemo}from'react';import{uploadCoverage}from'./uploadCoverage.js';import{sourceNames}from'./adSources.js';import{today}from'./model.js';import{Empty,usePaging}from'./ui.jsx';import{supabase}from'./db.js';
 export default function UploadCalendar({data,shop}){
  const curMonth=today().slice(0,7);
- const[month,setMonth]=useState(curMonth),[status,setStatus]=useState('all'),[day,setDay]=useState(''),[calData,setCalData]=useState(null);
+ const[month,setMonth]=useState(curMonth),[status,setStatus]=useState('all'),[day,setDay]=useState(''),[calData,setCalData]=useState(null),[calLoading,setCalLoading]=useState(false);
  useEffect(()=>{setDay('');setStatus('all');},[shop?.id,month]);
- useEffect(()=>{if(!supabase||!shop||month===curMonth){setCalData(null);return;}let alive=true;
+ useEffect(()=>{if(!supabase||!shop||month===curMonth){setCalData(null);setCalLoading(false);return;}let alive=true;setCalLoading(true);setCalData(null);
   const[y,m]=month.split('-').map(Number),lastDay=new Date(y,m,0).getDate();
   const from=month+'-01',to=month+'-'+String(lastDay).padStart(2,'0');
   Promise.all([
    supabase.from('mp_order_days').select('*').eq('shop_id',shop.id).gte('date',from).lte('date',to),
    supabase.from('mp_ad_parts').select('*').eq('shop_id',shop.id).gte('date',from).lte('date',to)
   ]).then(([od,ap])=>{
-   console.log('calendar fetch',from,to,'order_days:',od.data?.length,od.error,'ad_parts:',ap.data?.length,ap.error);
-   if(alive)setCalData({order_days:od.data||[],ad_parts:ap.data||[],orders:[]});
+   if(alive){setCalData({order_days:od.data||[],ad_parts:ap.data||[]});setCalLoading(false);}
   });
   return()=>{alive=false;};},[shop?.id,month]);
- const effectiveData=calData||data;
+ const effectiveData=calLoading?{order_days:[],ad_parts:[]}:calData||data;
  const rows=uploadCoverage(effectiveData,shop,month),labels={complete:'Lengkap',partial:'Sebagian / perlu sinkronisasi',missing:'Belum diunggah',upcoming:'Belum jatuh tempo'};
  const filtered=rows.filter(r=>!day||r.date===day).filter(r=>status==='all'?r.due||r.received.length:status==='todo'?r.due&&r.status!=='complete':r.status===status);const paging=usePaging(filtered,(shop?.id||'')+month+status+day);
  if(!shop)return <section className="panel upload-calendar"><Empty text="Pilih toko untuk melihat kalender upload" hint="Status dan tanggal yang belum diunggah akan mengikuti toko yang dipilih di atas."/></section>;
