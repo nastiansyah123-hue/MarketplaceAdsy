@@ -3,7 +3,9 @@ export default function UploadCalendar({data,shop}){
  const curMonth=today().slice(0,7);
  const[month,setMonth]=useState(curMonth),[status,setStatus]=useState('all'),[day,setDay]=useState(''),[calData,setCalData]=useState(null);
  useEffect(()=>{setDay('');setStatus('all');},[shop?.id,month]);
- useEffect(()=>{if(!supabase||!shop||month===curMonth){setCalData(null);return;}let alive=true;const from=month+'-01',to=month+'-31';
+ useEffect(()=>{if(!supabase||!shop||month===curMonth){setCalData(null);return;}let alive=true;
+  const[y,m]=month.split('-').map(Number),lastDay=new Date(y,m,0).getDate();
+  const from=month+'-01',to=month+'-'+String(lastDay).padStart(2,'0');
   supabase.rpc('mp_load_data',{p_from:from,p_to:to}).then(({data:d})=>{if(alive&&d)setCalData({order_days:d.order_days||[],ad_parts:d.ad_parts||[],orders:d.orders||[]});});
   return()=>{alive=false;};},[shop?.id,month]);
  const effectiveData=calData||data;
